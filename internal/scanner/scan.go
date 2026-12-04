@@ -3,7 +3,6 @@ package scanner
 import (
 	"errors"
 	"fmt"
-	"strings"
 )
 
 var ErrInvalidRoot = errors.New("root JSON value must be an object")
@@ -44,9 +43,7 @@ func scan(currentJSON map[string]any, path string) []string {
 			}
 
 		default:
-			if strings.Contains(newPath, "singular") ||
-				strings.Contains(newPath, "plural") ||
-				strings.Contains(newPath, "none") {
+			if isCountKey(k) {
 				mapPaths[path] = struct{}{}
 				continue
 			}
@@ -60,4 +57,11 @@ func scan(currentJSON map[string]any, path string) []string {
 	}
 
 	return paths
+}
+
+// isCountKey reports whether k is one of the keys of a count group
+// (singular, plural, none). Only the key itself counts: a path such as
+// "items.cannoneer.name" is a plain text, even though it contains "none".
+func isCountKey(k string) bool {
+	return k == "singular" || k == "plural" || k == "none"
 }
