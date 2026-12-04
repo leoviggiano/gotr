@@ -3,6 +3,7 @@ package gotr
 import (
 	"embed"
 	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -255,4 +256,27 @@ func TestTranslator_RegisterFS(t *testing.T) {
 		require.Error(t, err)
 		require.Nil(t, tr)
 	})
+}
+
+func TestTranslator_KeysContainingCountWords(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "en.json")
+	err := os.WriteFile(path, []byte(`{
+		"items": {
+			"cannoneer": {
+				"name": "Cannoneer",
+				"text": "Fires a cannon"
+			},
+			"singularity": {
+				"name": "Singularity"
+			}
+		}
+	}`), 0o600)
+	require.NoError(t, err)
+
+	tr, err := NewTranslator(WithDefault("en", path))
+	require.NoError(t, err)
+
+	require.Equal(t, "Cannoneer", tr.Get(Args{Identifier: "en", Localizer: "items.cannoneer.name"}))
+	require.Equal(t, "Fires a cannon", tr.Get(Args{Identifier: "en", Localizer: "items.cannoneer.text"}))
+	require.Equal(t, "Singularity", tr.Get(Args{Identifier: "en", Localizer: "items.singularity.name"}))
 }
