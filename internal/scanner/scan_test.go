@@ -47,3 +47,48 @@ func TestScan(t *testing.T) {
 		require.ElementsMatch(t, expected, paths)
 	})
 }
+
+func TestScan_CountKeysMatchExactly(t *testing.T) {
+	testJSON := []byte(`
+	{
+		"items": {
+			"cannoneer": {
+				"name": "Cannoneer",
+				"text": "Fires a cannon"
+			},
+			"nonelemental": {
+				"name": "Nonelemental"
+			},
+			"pluralist": {
+				"name": "Pluralist"
+			},
+			"singularity": {
+				"name": "Singularity",
+				"shards": {
+					"description": "Shards of the singularity",
+					"singular": "{{.Count}} shard",
+					"plural": "{{.Count}} shards",
+					"none": "no shards"
+				}
+			}
+		}
+	}`)
+
+	expected := []string{
+		"items.cannoneer.name",
+		"items.cannoneer.text",
+		"items.nonelemental.name",
+		"items.pluralist.name",
+		"items.singularity.name",
+		"items.singularity.shards",
+		"items.singularity.shards.description",
+	}
+
+	var currentJSON map[string]any
+	err := json.Unmarshal(testJSON, &currentJSON)
+	require.NoError(t, err)
+
+	paths, err := Scan(currentJSON)
+	require.NoError(t, err)
+	require.ElementsMatch(t, expected, paths)
+}
