@@ -3,6 +3,7 @@ package gotr
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"sync"
 
@@ -11,7 +12,12 @@ import (
 )
 
 type Translator interface {
+	// Register reads the translation file at jsonPath and registers it under identifier.
 	Register(identifier, jsonPath string) error
+	// RegisterBytes registers a translation JSON already in memory (for instance one embedded with go:embed).
+	RegisterBytes(identifier string, data []byte) error
+	// RegisterFS reads the translation file name from fsys (for instance an embed.FS) and registers it.
+	RegisterFS(identifier string, fsys fs.FS, name string) error
 	Get(args Args) string
 }
 
@@ -29,13 +35,43 @@ var (
 
 func WithDefault(identifier, jsonPath string) option {
 	return func(t *translator) error {
-		if t.defaultIdentifier != "" && identifier != t.defaultIdentifier {
-			return errDefaultAlreadyRegistered
+		if err := t.setDefault(identifier); err != nil {
+			return err
 		}
 
-		t.defaultIdentifier = identifier
 		return t.Register(identifier, jsonPath)
 	}
+}
+
+// WithDefaultBytes sets the default identifier from a translation JSON already in memory.
+func WithDefaultBytes(identifier string, data []byte) option {
+	return func(t *translator) error {
+		if err := t.setDefault(identifier); err != nil {
+			return err
+		}
+
+		return t.RegisterBytes(identifier, data)
+	}
+}
+
+// WithDefaultFS sets the default identifier from the translation file name in fsys.
+func WithDefaultFS(identifier string, fsys fs.FS, name string) option {
+	return func(t *translator) error {
+		if err := t.setDefault(identifier); err != nil {
+			return err
+		}
+
+		return t.RegisterFS(identifier, fsys, name)
+	}
+}
+
+func (t *translator) setDefault(identifier string) error {
+	if t.defaultIdentifier != "" && identifier != t.defaultIdentifier {
+		return errDefaultAlreadyRegistered
+	}
+
+	t.defaultIdentifier = identifier
+	return nil
 }
 
 func NewTranslator(options ...option) (Translator, error) {
@@ -59,8 +95,21 @@ func (t *translator) Register(identifier, jsonPath string) error {
 		return err
 	}
 
+	return t.RegisterBytes(identifier, file)
+}
+
+func (t *translator) RegisterFS(identifier string, fsys fs.FS, name string) error {
+	file, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return err
+	}
+
+	return t.RegisterBytes(identifier, file)
+}
+
+func (t *translator) RegisterBytes(identifier string, data []byte) error {
 	var v map[string]any
-	err = json.Unmarshal(file, &v)
+	err := json.Unmarshal(data, &v)
 	if err != nil {
 		return err
 	}
