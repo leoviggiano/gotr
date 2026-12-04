@@ -83,6 +83,25 @@ if err != nil {
 translator.Register("pt", "path/to/json")
 ```
 
+   Translations do not have to be files on disk. Register them from memory or from any `fs.FS`, such as files embedded in the binary with `go:embed`:
+
+```go
+//go:embed translations/*.json
+var files embed.FS
+
+translator, err := gotr.NewTranslator(
+    gotr.WithDefaultFS("en", files, "translations/en.json"),
+)
+if err != nil {
+    fmt.Println(err)
+}
+
+translator.RegisterFS("pt", files, "translations/pt.json")
+translator.RegisterBytes("es", data) // data is the JSON as []byte
+```
+
+   `WithDefaultBytes("en", data)` does the same for the default language.
+
 4. **Define Arguments for Translation:**
 
 ```go
